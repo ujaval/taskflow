@@ -1,0 +1,83 @@
+# TaskFlow
+
+AI-assisted task management built with **Laravel**, **Node.js**, **React** and **Claude**.
+
+```
+ React (Vite, :5173) ──REST──▶ Laravel API (:8000) ── SQLite
+        │  ▲                        │ task created/updated/deleted
+        │  └──── Socket.IO ◀────────┤ (POST /internal/events)
+        └──── SSE / REST ───▶ Node AI service (:4000) ──▶ Claude API
+                                    └─ calls Laravel with the user's token
+```
+
+| Part | Folder | Responsibility |
+|---|---|---|
+| Laravel 13 API | `backend/` | Users, Sanctum token auth, tasks CRUD, notifies the Node service on every task change |
+| Node.js service | `ai-service/` | Claude integration (goal breakdown, streaming chat assistant with tools), Socket.IO realtime |
+| React 19 SPA | `frontend/` | Login, kanban board, "Plan a goal", assistant chat |
+
+## AI features
+
+- **Plan a goal**: describe a goal and Claude returns 3–8 structured subtasks (title, description, priority, due date). You pick which ones to add.
+- **Assistant chat**: streams its replies. It can **read, create and update your tasks** through tool calls (for example "mark the README task done and add a review task for Friday"). Every change goes through Laravel, so the board updates live.
+- Uses `claude-opus-5-5` with server-side refusal fallback. You can change the model with `CLAUDE_MODEL` in `ai-service/.env`.
+
+## Setup (first time)
+
+Requirements: PHP 8.3+, Composer, Node 20+.
+
+1. **Add your Claude API key.** Get one at https://platform.claude.com/, then in `ai-service/.env` uncomment and set:
+   ```
+   ANTHROPIC_API_KEY=sk-ant-...
+   ```
+2. If you cloned this fresh rather than using the generated folder:
+   ```bash
+   cd backend && composer install && cp .env.example .env && php artisan key:generate && php artisan migrate
+   cd ../ai-service && npm install && cp .env.example .env
+   cd ../frontend && npm install && cp .env.example .env
+   ```
+   Set the same random value for `AI_SERVICE_SECRET` (in `backend/.env`) and `INTERNAL_SECRET` (in `ai-service/.env`).
+
+## Running
+
+Open three terminals:
+
+```bash
+cd backend && php artisan serve
+```
+
+```bash
+cd ai-service && npm run dev
+```
+
+```bash
+cd frontend && npm run dev
+```
+
+Then open http://localhost:5173 and register an account.
+
+## API overview
+
+Laravel (`/api`, bearer token required except register/login):
+
+| Method | Path | |
+|---|---|---|
+| POST | `/register`, `/login` | returns `{ user, token }` |
+| POST | `/logout` | |
+| GET | `/user` | current user |
+| GET/POST | `/tasks` | list / create |
+| GET/PATCH/DELETE | `/tasks/{id}` | show / update / delete |
+
+Node AI service (same bearer token):
+
+| Method | Path | |
+|---|---|---|
+| POST | `/ai/breakdown` `{ goal }` | `{ tasks: [...] }` suggestions |
+| POST | `/ai/chat` `{ message }` | `text/event-stream` of `text` / `tool` / `error` / `done` events |
+| DELETE | `/ai/chat` | start a new conversation |
+| POST | `/internal/events` | Laravel → Node only (`X-Internal-Secret` header) |
+
+## Notes and next steps
+
+- Chat history is kept in memory in the Node service, so it resets when the service restarts. To keep it, store it in a database (for example a `conversations` table in Laravel).
+- Laravel stays the single source of truth: the Node service never touches the database and acts with the user's own token.
