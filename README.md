@@ -49,6 +49,16 @@ docker compose up --build
 
 Then open http://localhost:5173. The ports match the local setup: the API on `:8000` and the AI service on `:4000`. The SQLite database and the generated Laravel app key are kept in the `backend-data` volume. `docker compose down -v` removes them.
 
+## Deploying to Render
+
+Render doesn't run `docker-compose.yml`, so `render.yaml` defines the three services as separate Docker web services, each built from its own folder.
+
+1. In Render, choose **New → Blueprint** and select this repo.
+2. Enter `ANTHROPIC_API_KEY`. Leave the URL variables blank for now. The shared secret is generated for you.
+3. When the services are created, copy their `onrender.com` URLs and fill in `APP_URL`, `AI_SERVICE_URL`, `LARAVEL_URL`, `FRONTEND_URL`, `VITE_API_URL` (with `/api` at the end) and `VITE_AI_URL`. Then redeploy all three. The frontend needs this because Vite builds the URLs into the bundle.
+
+On the free plan the disk isn't persistent, so the SQLite database is reset on every deploy or restart. To keep data, switch `taskflow-api` to a paid plan and attach a disk at `/app/database/data`.
+
 ## Running
 
 Open three terminals:
