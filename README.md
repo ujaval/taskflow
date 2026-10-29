@@ -38,6 +38,17 @@ Requirements: PHP 8.3+, Composer, Node 20+.
    ```
    Set the same random value for `AI_SERVICE_SECRET` (in `backend/.env`) and `INTERNAL_SECRET` (in `ai-service/.env`).
 
+## Running with Docker
+
+Requirements: Docker with Compose.
+
+```bash
+cp .env.example .env   # then set INTERNAL_SECRET and ANTHROPIC_API_KEY
+docker compose up --build
+```
+
+Then open http://localhost:5173. The ports match the local setup: the API on `:8000` and the AI service on `:4000`. The SQLite database and the generated Laravel app key are kept in the `backend-data` volume. `docker compose down -v` removes them.
+
 ## Running
 
 Open three terminals:
